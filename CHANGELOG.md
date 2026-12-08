@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.1](https://github.com/butlerx/tower-telemetry/compare/v0.3.0...v0.3.1) (2026-12-08)
+
+
+### Bug Fixes
+
+* label client metrics with the response's HTTP version ([0b783f9](https://github.com/butlerx/tower-telemetry/commit/0b783f94ac74cb5365b69d46ca971925f9ba1e0a))
+
 ## [0.3.0](https://github.com/butlerx/tower-telemetry/compare/v0.2.2...v0.3.0) (2026-11-23)
 
 
