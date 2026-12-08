@@ -58,7 +58,7 @@ use crate::request;
 /// | `http.request.method`       | the method; `_OTHER` for non-standard ones                | all            |
 /// | `server.address`            | the URI's host, else `Host`                               | all            |
 /// | `server.port`               | the URI's port, else the scheme's default                 | all            |
-/// | `network.protocol.version`  | the request's HTTP version                                | all but active |
+/// | `network.protocol.version`  | the response's HTTP version; the request's when it failed | all but active |
 /// | `http.response.status_code` | the response status; left off when the request failed     | all but active |
 /// | `error.type`                | the status code for a `4xx` or `5xx`, `_OTHER` when the request failed | all but active |
 ///
@@ -237,5 +237,44 @@ mod tests {
             find(MetricNames::CLIENT.duration).3,
             DebugValue::Histogram(_)
         ));
+    }
+
+    #[tokio::test]
+    async fn labels_the_version_the_response_came_back_over() {
+        let recorder = DebuggingRecorder::new();
+        let snapshotter = recorder.snapshotter();
+        let _guard = ::metrics::set_default_local_recorder(&recorder);
+
+        // The request is built as HTTP/1.1; the connection negotiated HTTP/2.
+        let client = ServiceBuilder::new()
+            .layer(HttpClientMetricsLayer::default())
+            .service(service_fn(|_request: Request<Full<Bytes>>| async {
+                let mut response = Response::new(Full::new(Bytes::new()));
+                *response.version_mut() = http::Version::HTTP_2;
+                Ok::<_, std::io::Error>(response)
+            }));
+        let response = client
+            .oneshot(
+                Request::get("https://api.example/v1/users")
+                    .body(Full::new(Bytes::new()))
+                    .expect("static request"),
+            )
+            .await
+            .expect("answered");
+        response.into_body().collect().await.expect("full body");
+
+        let snapshot = snapshotter.snapshot().into_vec();
+        for name in [MetricNames::CLIENT.requests, MetricNames::CLIENT.duration] {
+            let (key, ..) = snapshot
+                .iter()
+                .find(|(key, ..)| key.key().name() == name)
+                .unwrap_or_else(|| panic!("{name} was not recorded"));
+            let version = key
+                .key()
+                .labels()
+                .find(|label| label.key() == "network.protocol.version")
+                .map(|label| label.value().to_owned());
+            assert_eq!(version.as_deref(), Some("2"), "{name}");
+        }
     }
 }

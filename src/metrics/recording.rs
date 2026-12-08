@@ -11,11 +11,12 @@ use ::metrics::{
     describe_histogram, gauge, histogram,
 };
 use bytes::Buf;
-use http::{Response, StatusCode};
+use http::{Response, StatusCode, Version};
 use http_body::{Body, Frame, SizeHint};
 
 use super::{MetricLabels, MetricNames, label};
-use crate::attribute::{ERROR_TYPE, HTTP_RESPONSE_STATUS_CODE};
+use crate::attribute::{ERROR_TYPE, HTTP_RESPONSE_STATUS_CODE, NETWORK_PROTOCOL_VERSION};
+use crate::request;
 
 /// Which end of the request the metrics are for. The conventions differ
 /// in which statuses are errors.
@@ -73,8 +74,8 @@ pub(super) fn describe(names: &MetricNames, side: Side) {
 
 /// How a request ended, as its labels record it.
 pub(super) enum Outcome {
-    /// The service answered with this status.
-    Answered(StatusCode),
+    /// The service answered with this status, over this HTTP version.
+    Answered(StatusCode, Version),
     /// The service failed without answering.
     Failed,
 }
@@ -87,7 +88,7 @@ impl Outcome {
     #[inline]
     fn labels(&self, side: Side) -> impl Iterator<Item = Label> {
         let (status, error) = match self {
-            Self::Answered(status) => {
+            Self::Answered(status, _) => {
                 let value = label::status(*status);
                 (Some(value.clone()), side.is_error(*status).then_some(value))
             }
@@ -156,6 +157,16 @@ impl Pending {
         // Extended in place: the request's labels were allocated with room
         // for the outcome's.
         let mut labels = labels;
+        // A client builds its request before it knows which version the
+        // connection will speak (ALPN may pick HTTP/2 for an HTTP/1.1
+        // request), so an answered client request takes the response's.
+        if let (Side::Client, Outcome::Answered(_, version)) = (side, outcome)
+            && let Some(label) = labels
+                .iter_mut()
+                .find(|label| label.key() == NETWORK_PROTOCOL_VERSION)
+        {
+            *label = Label::new(NETWORK_PROTOCOL_VERSION, request::http_version(*version));
+        }
         labels.extend(outcome.labels(side));
         if let Some(MetricLabels(extra)) = extra {
             labels.extend(
@@ -254,7 +265,7 @@ where
         Poll::Ready(match result {
             Ok(mut response) => {
                 let extra = response.extensions_mut().remove::<MetricLabels>();
-                let outcome = Outcome::Answered(response.status());
+                let outcome = Outcome::Answered(response.status(), response.version());
                 let recorder = pending.map(|pending| pending.headers_ready(&outcome, extra));
                 Ok(response.map(|inner| MetricsBody { inner, recorder }))
             }
