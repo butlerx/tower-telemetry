@@ -10,6 +10,20 @@ updates:
       include: 'scope'
     cooldown:
       default-days: 7
+    # These families must move together: one PR each, so CI checks the set.
+    groups:
+      opentelemetry:
+        patterns:
+          - 'opentelemetry*'
+          - 'tracing-opentelemetry'
+      tracing:
+        patterns:
+          - 'tracing'
+          - 'tracing-subscriber'
+      metrics:
+        patterns:
+          - 'metrics'
+          - 'metrics-*'
 
   - package-ecosystem: 'github-actions'
     directory: '/'
