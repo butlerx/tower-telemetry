@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.3.2](https://github.com/butlerx/tower-telemetry/compare/v0.3.1...v0.3.2) (2026-12-13)
+
+
+### Features
+
+* accept metrics 0.24 and 0.25 ([d596d44](https://github.com/butlerx/tower-telemetry/commit/d596d44e516858eb96216e1a62e3c98aa6d1ce5b))
+
+
+### Bug Fixes
+
+* skip set_parent when no OpenTelemetry layer is installed ([35e4802](https://github.com/butlerx/tower-telemetry/commit/35e480282b857b1400450d707be092cd738451d7))
+
 ## [0.3.1](https://github.com/butlerx/tower-telemetry/compare/v0.3.0...v0.3.1) (2026-12-08)
 
 
