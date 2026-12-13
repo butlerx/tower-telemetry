@@ -168,6 +168,8 @@ mod attribute;
 pub mod messaging;
 #[cfg(feature = "metrics")]
 pub mod metrics;
+#[cfg(any(feature = "trace", feature = "messaging"))]
+mod parent;
 #[cfg(any(feature = "trace", feature = "metrics"))]
 mod request;
 #[cfg(feature = "trace")]

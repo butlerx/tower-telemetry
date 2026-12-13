@@ -339,17 +339,16 @@ fn make_span<B, D: SpanDecorator>(request: &Request<B>) -> Span {
     );
 
     // A parent span set by earlier middleware wins over the caller's headers.
-    let parent = request.extensions().get::<Span>().map_or_else(
-        || {
-            opentelemetry::global::get_text_map_propagator(|propagator| {
-                propagator.extract(&HeaderExtractor(headers))
-            })
-        },
-        OpenTelemetrySpanExt::context,
-    );
-    if let Err(err) = span.set_parent(parent) {
-        tracing::debug!(error = %err, "could not set the request span's parent");
-    }
+    crate::parent::set_parent_with(&span, "request", || {
+        request.extensions().get::<Span>().map_or_else(
+            || {
+                opentelemetry::global::get_text_map_propagator(|propagator| {
+                    propagator.extract(&HeaderExtractor(headers))
+                })
+            },
+            OpenTelemetrySpanExt::context,
+        )
+    });
 
     D::on_request(request, &span);
     span

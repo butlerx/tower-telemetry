@@ -5,7 +5,6 @@ use std::future::Future;
 
 use tracing::field::Empty;
 use tracing::{Instrument, Span};
-use tracing_opentelemetry::OpenTelemetrySpanExt;
 
 use super::MessagingOperation;
 use super::metrics::Recorder;
@@ -294,10 +293,8 @@ impl<'a> MessagingSpan<'a> {
             { ERROR_TYPE } = Empty,
             { EXCEPTION_MESSAGE } = Empty,
         );
-        if let Some(parent) = self.parent
-            && let Err(err) = span.set_parent(parent)
-        {
-            tracing::debug!(error = %err, "could not set the messaging span's parent");
+        if let Some(parent) = self.parent {
+            crate::parent::set_parent_with(&span, "messaging", || parent);
         }
         span
     }
