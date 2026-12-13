@@ -66,3 +66,24 @@ jobs:
           toolchain: "1.88"
       - name: Check on the minimum supported Rust version
         run: cargo check --locked --all-features --lib
+
+  metrics-lower-bound:
+    runs-on: ubuntu-latest
+    needs: pre-commit
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
+        with:
+          toolchain: stable
+      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        with:
+          tool: cargo-hack
+      # The dev-dependencies need metrics 0.25, so drop them to check the
+      # library still builds on the oldest metrics its range allows.
+      - name: Check on metrics 0.24
+        run: |-
+          cargo hack --remove-dev-deps
+          cargo update -p metrics --precise 0.24.6
+          cargo check --all-features --lib

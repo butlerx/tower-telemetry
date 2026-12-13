@@ -178,6 +178,12 @@ let layer = HttpMetricsLayer::default().with_names(MetricNames {
 
 This crate records but doesn't export: install any `metrics` exporter once per process. For exporters that take histogram buckets, `DURATION_BUCKETS` and `BODY_SIZE_BUCKETS` cover 1 ms to 5 minutes and 100 B to 10 GB.
 
+It works with `metrics` 0.24 and 0.25. Cargo picks the newest, so an app still on 0.24 can end up with both, and this crate's metrics then go to a recorder nobody installed. Check with `cargo tree -i metrics`, and collapse to one version with:
+
+```sh
+cargo update -p metrics@0.25.1 --precise 0.24.6
+```
+
 ## HTTP clients
 
 Wrap the client you send requests with (a `hyper_util` `Client`, or any Tower service):
